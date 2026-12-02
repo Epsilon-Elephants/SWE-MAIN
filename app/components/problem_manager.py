@@ -95,6 +95,23 @@ def _add_new(problems, *, key, add):
         for field in (content_key, f"{prefix}_topic", f"{prefix}_reference_answer", f"{prefix}_grading_guidance"):
             st.session_state[field] = ""
         st.session_state[f"{prefix}_points"] = 1.0
+        # Clear logic-symbol and proof-table state for all three editors.
+        editor_keys = (
+            content_key,
+            f"{prefix}_reference_answer",
+            f"{prefix}_grading_guidance",
+        )
+
+        for editor_prefix in editor_keys:
+            version_key = f"{editor_prefix}__proof_version"
+            next_version = st.session_state.get(version_key, 0) + 1
+
+            for state_key in list(st.session_state.keys()):
+                if state_key.startswith(f"{editor_prefix}__"):
+                    st.session_state.pop(state_key, None)
+
+            # Keep the version number advanced to avoid reusing an old data editor key.
+            st.session_state[version_key] = next_version            
     with st.form(f"new_problem_{key}"):
         content = problem_editor(f"Question {len(problems) + 1}", key=content_key)
         fields = grading_fields(content, key_prefix=prefix)

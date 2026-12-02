@@ -7,7 +7,13 @@ from problem_dialog import open_problems
 
 from components.logic_symbol_editor import (
     LOGIC_SYMBOL_CATEGORIES,
+    PROOF_FORMATS,
     append_logic_symbol,
+    proof_table_frame,
+    normalize_proof_lines,
+    apply_proof_edits,
+    insert_symbol_in_cell,
+    proof_table_markdown,
 )
 
 
@@ -157,6 +163,96 @@ show_assignment_editor("{assignment_id}", "{professor_id}")
         self.assertFalse(app.exception)
         self.assertEqual(app.text_area(key=content_key).value, "New problem→")
 
+    def test_four_column_proof_table_has_correct_headers(self):
+        frame = proof_table_frame(
+            headers=PROOF_FORMATS["Four-column"]
+        )
+
+        self.assertEqual(
+            list(frame.columns),
+            ["Line", "Assumptions", "Justification", "Formula"],
+        )
+        self.assertEqual(len(frame),3)
+
+    def test_two_column_proof_table_has_no_line_numbers(self):
+        frame = proof_table_frame(
+            headers=PROOF_FORMATS["Two-column"]
+        )
+
+        self.assertEqual(
+            list(frame.columns),
+            ["Formula", "Justification"],
+        )
+
+    def test_normalize_proof_lines(self):
+        frame = proof_table_frame()
+
+        frame.loc[0, "Line"] = "10"
+        frame.loc[1, "Line"] = "20"
+        frame.loc[2, "Line"] = "30"
+
+        result = normalize_proof_lines(frame)
+
+        self.assertEqual(
+            result["Line"].tolist(),
+            ["1", "2", "3"],
+        )
+
+    def test_insert_symbol_in_proof_cell(self):
+        frame = proof_table_frame()
+
+        frame.loc[0, "Formula"] = "P"
+
+        result = insert_symbol_in_cell(
+            frame, 0, "Formula", "→",
+        )
+
+        self.assertEqual(result.loc[0, "Formula"], "P→")
+
+    def test_apply_proof_edits(self):
+        frame = proof_table_frame()
+
+        edits = {
+            "edited_rows": {
+                0: {"Formula": "P"},
+            },
+            "added_rows": [
+                {
+                    "Line": "",
+                    "Assumptions": "",
+                    "Justification": "",
+                    "Formula": "Q",
+                }
+            ],
+            "deleted_rows": [],
+        }
+
+        result = apply_proof_edits(frame, edits)
+
+        self.assertEqual(len(result), 4)
+        self.assertEqual(result.loc[0, "Formula"], "P")
+        self.assertEqual(result.loc[3, "Formula"], "Q")
+        self.assertEqual(
+            result["Line"].tolist(),
+            ["1", "2", "3", "4"],
+        )
+
+    def test_proof_table_markdown(self):
+        frame = proof_table_frame()
+
+        frame.loc[0, "Formula"] = "P → Q"
+        frame.loc[0, "Justification"] = "Premise"
+
+        result = proof_table_markdown(frame)
+
+        self.assertIn("| Line", result)
+        self.assertIn("P → Q", result)
+        self.assertIn("Premise", result)
+
+    def test_empty_proof_table_returns_empty_string(self):
+        frame = proof_table_frame()
+
+        self.assertEqual(proof_table_markdown(frame), "")
 
 if __name__ == "__main__":
     unittest.main()
