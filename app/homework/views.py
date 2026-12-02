@@ -216,6 +216,8 @@ def show_homework_assignment():
             if st.session_state.get(ATTEMPTS_DIALOG) == assignment_id:
                 attempts_dialog(assignment_id, user["id"])
         answers = {}
+        attempt_version_key = f"homework_attempt_version_{user['id']}__{assignment_id}"
+        attempt_version = st.session_state.get(attempt_version_key, 0)
         # Once something is submitted, keep the page short: a new attempt is opt-in.
         answer_area = st.expander("Submit another attempt", icon=":material/edit_note:") if history else st.container()
         # Include the user ID so answers cannot carry over to another login.
@@ -227,11 +229,12 @@ def show_homework_assignment():
                 st.caption(f"{problem['points']:g} points" + (f" · {problem['topic']}" if problem["topic"] else ""))
                 answers[problem["problem_id"]] = logic_symbol_editor(
                     f"Answer to question {number}",
-                    key=f"homework_answer_{user['id']}_{assignment_id}_{problem['problem_id']}",
+                    key=f"homework_answer_{user['id']}_{assignment_id}_{problem['problem_id']}_{attempt_version}",
                 )
             submitted = st.form_submit_button("Submit homework", type="primary", icon=":material/send:")
         if submitted:
             submission_id = submit_homework(assignment_id, user["id"], answers)
+            st.session_state[attempt_version_key] = attempt_version + 1
             track_grading(submission_id)
             notify("Homework submitted. Rocky is grading it now; you'll get a banner when scores are ready.",
                    icon=":material/send:", tag="grading")
