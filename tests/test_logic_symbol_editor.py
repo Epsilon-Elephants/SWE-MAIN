@@ -96,7 +96,7 @@ with st.form("problem_two"):
 
     def test_student_answer_uses_logic_symbol_editor(self):
         user_id, assignment_id, class_id = map(str, (ObjectId(), ObjectId(), ObjectId()))
-        answer_key = f"homework_answer_{user_id}_{assignment_id}_first"
+        answer_key = f"homework_answer_{user_id}_{assignment_id}_first_0"
         assignment = {
             "_id": ObjectId(assignment_id),
             "class_id": ObjectId(class_id),
