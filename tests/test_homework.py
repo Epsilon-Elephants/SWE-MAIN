@@ -185,7 +185,7 @@ def test_student_flow_from_dashboard_to_submission(homework):
         save.assert_not_called()
         first_answer_key = (
             f"homework_answer_{user_id}_{homework['_id']}_"
-            f"{homework['problems'][0]['problem_id']}"
+            f"{homework['problems'][0]['problem_id']}_0"
         )
         app.text_area[0].set_value("Both must be true.")
         app.button(key=f"{first_answer_key}__logic_symbol_1").click().run()
