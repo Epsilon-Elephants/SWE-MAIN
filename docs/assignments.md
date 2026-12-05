@@ -153,3 +153,7 @@ ownership/visibility queries. Run it manually
 against the intended database; application tests never connect to live MongoDB.
 The new collection is also created automatically on its first application insert
 if the script has not been run.
+
+## Read aloud
+
+Students can press **Read aloud** beside a question on an assignment, or in their past attempts, to hear it. It uses the speech voice built into the browser (no API key or cost), and logic symbols are spoken as words (`app/components/read_aloud.py`). The device needs an installed voice; some Linux setups require `speech-dispatcher`.
