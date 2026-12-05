@@ -7,6 +7,7 @@ import streamlit as st
 from pymongo.errors import PyMongoError
 
 from components.logic_symbol_editor import logic_symbol_editor
+from components.read_aloud import read_aloud_button
 from db.DataBase import db
 from components.compact_list import compact_list, close_compact_list
 from components.course_cards import assignment_row, status_color
@@ -180,7 +181,10 @@ def attempts_dialog(assignment_id, user_id):
     responses = {row["problem_id"]: row["answer"] for row in attempt["answers"]}
     for number, problem in enumerate(attempt["assignment_snapshot"]["problems"], 1):
         with st.container(border=True):
-            st.markdown(f"**Question {number}**")
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.markdown(f"**Question {number}**")
+                read_aloud_button(problem["content"], f"Question {number}",
+                                  key=f"read_attempt_{attempt['_id']}_{problem['problem_id']}")
             st.write(problem["content"])
             st.text(responses.get(problem["problem_id"], ""))
             show_problem_result(attempt, problem["problem_id"])
@@ -224,7 +228,10 @@ def show_homework_assignment():
         with answer_area, st.form(f"homework_answers_{user['id']}_{assignment_id}"):
             st.caption("Answer every question, then submit. Rocky grades in the background, so you can leave this page.")
             for number, problem in enumerate(problems, 1):
-                st.subheader(f"Question {number}")
+                with st.container(horizontal=True, vertical_alignment="center"):
+                    st.subheader(f"Question {number}", width="content")
+                    read_aloud_button(problem["content"], f"Question {number}",
+                                      key=f"read_question_{assignment_id}_{problem['problem_id']}")
                 st.write(problem["content"])
                 st.caption(f"{problem['points']:g} points" + (f" · {problem['topic']}" if problem["topic"] else ""))
                 answers[problem["problem_id"]] = logic_symbol_editor(
