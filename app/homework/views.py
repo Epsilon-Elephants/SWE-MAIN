@@ -194,7 +194,8 @@ def attempts_dialog(assignment_id, user_id):
             st.write(problem["content"])
             st.text(responses.get(problem["problem_id"], ""))
             show_problem_result(attempt, problem["problem_id"])
-    grading_action(attempt, user_id)
+    # The page behind this dialog can show the same retry button, so use another key.
+    grading_action(attempt, user_id, key_prefix="dialog_grade")
     if st.button("Close", key=f"close_attempts_{assignment_id}"):
         _close_attempts()
         st.rerun()
