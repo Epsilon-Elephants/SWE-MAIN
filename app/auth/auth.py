@@ -138,19 +138,31 @@ def log_out_user():
 
 
 def reset_password(email: str, new_password: str) -> tuple[bool, str]:
-    """Set a new password for an existing account.
+    """Set a new password for a student account, given only its email.
 
-    This does not check who is asking. Verify the caller's identity (for example
-    with an emailed one-time code) before exposing it on any page.
+    There is deliberately no identity check: anyone who knows a student's email can
+    reset it. Professor accounts are excluded because they control grades.
     """
     normalized = (email or "").strip().lower()
     if "@" not in normalized:
         return False, "Enter a valid email address."
     if len(new_password) < 8:
         return False, "Password must be at least 8 characters."
-    if not _initialize_users_collection():
-        return False, "The database is not configured."
-    if not database.read_one("users", {"email": normalized}):
-        return False, f"Email {email} does not exist."
-    database.update_one("users", {"email": normalized}, {"password_hash": _hash_password(new_password)})
-    return True, f"Password updated for {email}"
+    try:
+        allowed, retry_after = use_attempt(
+            action="reset", identifier=normalized, limit=5, window_seconds=15*60,
+        )
+        if not allowed:
+            return False, f"Too many attempts, Try again in {retry_after} seconds"
+        if not _initialize_users_collection():
+            return False, "Password reset is temporarily unavailable."
+        user = database.read_one("users", {"email": normalized})
+        if not user or user.get("permissions") != "student":
+            return False, "No student account uses that email."
+        database.update_one("users", {"email": normalized}, {"password_hash": _hash_password(new_password)})
+        # Someone locked out by wrong guesses can log in with the new password.
+        database.delete_one("rate_limits", {"action": "login", "identifier": normalized})
+    except (PyMongoError, RuntimeError):
+        logger.exception("Failed to reset a password")
+        return False, "Password reset is temporarily unavailable."
+    return True, "Password updated. You can log in now."

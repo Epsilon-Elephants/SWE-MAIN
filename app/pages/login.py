@@ -1,6 +1,6 @@
 import streamlit as st
 
-from auth.auth import authenticate_user, register_user
+from auth.auth import authenticate_user, register_user, reset_password
 from components import brand
 
 # Login user using the authorization found in /auth/auth
@@ -31,7 +31,7 @@ def login_page():
     with account, st.container(border=True):
         st.title("Welcome")
         st.caption("Students can register here. Professor accounts are provided by your course administrator.")
-        login_tab, register_tab = st.tabs(["Log in", "Register"])
+        login_tab, register_tab, reset_tab = st.tabs(["Log in", "Register", "Reset password"])
 
         with login_tab:
             with st.form("login_form"):
@@ -71,6 +71,25 @@ def login_page():
                 else:
                     created, message = register_user(email, password, first_name, last_name)
                     if created:
+                        st.success(message)
+                    else:
+                        st.error(message)
+
+        with reset_tab:
+            st.caption("For student accounts. Professors, contact your course administrator.")
+            with st.form("reset_form"):
+                email = st.text_input("Email", key="reset_email")
+                password = st.text_input("New password", type="password", key="reset_new_password",
+                                         help="Use at least 8 characters.")
+                confirmation = st.text_input("Confirm new password", type="password", key="reset_confirmation")
+                submitted = st.form_submit_button("Reset password", type="primary", width="stretch")
+
+            if submitted:
+                if password != confirmation:
+                    st.error("Passwords do not match.")
+                else:
+                    changed, message = reset_password(email, password)
+                    if changed:
                         st.success(message)
                     else:
                         st.error(message)
