@@ -8,7 +8,8 @@ from rocky.rocky import rocky
 
 
 @pytest.mark.parametrize("status", [200, 401, 403])
-def test_rocky_models_endpoint(status):
+def test_rocky_models_endpoint(status, monkeypatch):
+    monkeypatch.delenv("ROCKY_URL", raising=False)
     response = MagicMock()
     response.json.return_value = {"data": [{"id": "test-model"}]}
     if status != 200:
@@ -62,3 +63,21 @@ def test_rocky_responses_endpoint_auth(status):
     assert client.payload is None
     assert post.call_args.kwargs["json"]["input"] == "Review logic."
     assert post.call_args.kwargs["headers"] == client.heads
+
+
+@pytest.mark.parametrize("address, root", [
+    ("10.0.0.5:8000", "http://10.0.0.5:8000/v1"),
+    ("http://10.0.0.5:8000/", "http://10.0.0.5:8000/v1"),
+    ("https://ai.example.test/v1", "https://ai.example.test/v1"),
+    ("https://ai.example.test/v1/responses", "https://ai.example.test/v1"),
+    ("https://ai.example.test/proxy/v1/models/", "https://ai.example.test/proxy/v1"),
+    ("  ", "https://rocky.cs.kent.edu/v1"),
+])
+def test_rocky_url_overrides_the_endpoint(address, root, monkeypatch):
+    monkeypatch.setenv("ROCKY_URL", address)
+    response = MagicMock()
+    response.json.return_value = {"data": [{"id": "test-model"}]}
+    with patch("rocky.rocky.requests.get", return_value=response) as get:
+        client = rocky()
+    assert get.call_args.args == (f"{root}/models",)
+    assert client.url == f"{root}/responses"
