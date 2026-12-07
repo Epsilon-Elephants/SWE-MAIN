@@ -10,25 +10,49 @@ except ImportError:
     st = None
 
 
+DEFAULT_URL = "https://rocky.cs.kent.edu"
+
+
+def _setting(name: str) -> str | None:
+    """Read a setting from the environment, falling back to Streamlit secrets."""
+    value = os.getenv(name)
+    if not value and st is not None:
+        try:
+            value = st.secrets[name]
+        except Exception:
+            pass
+    return value
+
+
+def _api_root(address: str | None) -> str:
+    """Turn ROCKY_URL into an API root ending in /v1.
+
+    Accepts a bare address such as 10.0.0.5:8000 (assumed http), or a URL with or
+    without /v1, /v1/models or /v1/responses on the end.
+    """
+    address = (address or "").strip() or DEFAULT_URL
+    if "://" not in address:
+        address = f"http://{address}"
+    address = address.rstrip("/")
+    for suffix in ("/responses", "/models", "/v1"):
+        address = address.removesuffix(suffix)
+    return f"{address}/v1"
+
+
 class rocky():
     def __init__(self):
-        # GRABBING key from env, if not st.secrets
-        self.key = os.getenv("ROCKY_KEY")
-        if not self.key and st is not None:
-            try:
-                self.key = st.secrets["ROCKY_KEY"]
-            except Exception:
-                pass
+        self.key = _setting("ROCKY_KEY")
 
-        # URL given by CS dept for POST
-        self.url = "https://rocky.cs.kent.edu/v1/responses"
+        # Set ROCKY_URL to point every AI request at a different server.
+        root = _api_root(_setting("ROCKY_URL"))
+        self.url = f"{root}/responses"
         
         # HEADER for auth given by CS DEPT
         self.heads = {"Authorization": f"Bearer {self.key}"}
 
         # Finds the currently running model from the rocky endpoint
         models_response = requests.get(
-            "https://rocky.cs.kent.edu/v1/models",
+            f"{root}/models",
             headers = self.heads,
             timeout=30
         )

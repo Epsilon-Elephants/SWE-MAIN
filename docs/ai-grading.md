@@ -143,9 +143,9 @@ and belongs in server-side grading code, not a student download or chat widget.
 [`app/rocky/rocky.py`](../app/rocky/rocky.py) implements the `rocky` client:
 
 1. Construction reads `ROCKY_KEY` from the environment, falling back to Streamlit secrets.
-2. An authenticated GET to `https://rocky.cs.kent.edu/v1/models` selects the first returned model ID (30-second timeout).
+2. An authenticated GET to `/v1/models` on `ROCKY_URL` (default `https://rocky.cs.kent.edu`) selects the first returned model ID (30-second timeout).
 3. `make_payload(inpt, max_tokens=300, store=False, stream=False)` prepares a request.
-4. `send_payload()` consumes that prepared request and POSTs it to `https://rocky.cs.kent.edu/v1/responses` (390-second timeout).
+4. `send_payload()` consumes that prepared request and POSTs it to `/v1/responses` on the same server (390-second timeout).
 
 The HTTP body has `model`, `input` (a string), `max_output_tokens`, `store`, and
 `stream`. This transport body wraps the prompt; it is distinct from the structured
