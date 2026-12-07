@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ from components.logic_symbol_editor import (
     LOGIC_SYMBOL_CATEGORIES,
     PROOF_FORMATS,
     append_logic_symbol,
+    insert_logic_symbol,
     proof_table_frame,
     normalize_proof_lines,
     apply_proof_edits,
@@ -20,6 +22,10 @@ from components.logic_symbol_editor import (
 class LogicSymbolEditorTest(unittest.TestCase):
     def test_append_preserves_existing_content(self):
         self.assertEqual(append_logic_symbol("P → Q", "∧"), "P → Q∧")
+
+    def test_insert_uses_cursor_or_replaces_selection(self):
+        self.assertEqual(insert_logic_symbol("P Q", "→", 2), "P →Q")
+        self.assertEqual(insert_logic_symbol("P and Q", "&", 2, 5), "P & Q")
 
     def test_categories_match_course_symbol_list(self):
         self.assertEqual(LOGIC_SYMBOL_CATEGORIES, (
@@ -38,38 +44,47 @@ class LogicSymbolEditorTest(unittest.TestCase):
             )),
         ))
 
-    def test_symbol_button_appends_to_form_text(self):
+    def test_workspace_renders_one_panel_for_multiple_text_fields(self):
         app = AppTest.from_string('''
 import streamlit as st
-from components.logic_symbol_editor import logic_symbol_editor
+from components.logic_symbol_editor import logic_symbol_editor, logic_symbol_workspace
 
 with st.form("logic_editor_test"):
-    logic_symbol_editor("Problem", "logic_problem", "P")
-    st.form_submit_button("Save")
+    with logic_symbol_workspace("logic_editor_test"):
+        logic_symbol_editor("Problem", "logic_problem", "P")
+        logic_symbol_editor("Reference answer", "logic_reference", "Q")
+        st.form_submit_button("Save")
 ''')
 
         app.run()
         self.assertFalse(app.exception)
-        app.text_area(key="logic_problem").set_value("P → Q")
-        app.button(key="logic_problem__logic_symbol_0").click().run()
-
-        self.assertFalse(app.exception)
-        self.assertEqual(app.text_area(key="logic_problem").value, "P → Q~")
+        panels = app.get("bidi_component")
+        self.assertEqual(len(panels), 1)
+        panel_data = json.loads(panels[0].proto.json)
+        self.assertEqual(panel_data["targets"], [
+            {"key": "logic_problem", "label": "Problem"},
+            {"key": "logic_reference", "label": "Reference answer"},
+        ])
+        self.assertIn("selectionStart", panels[0].proto.js_content)
+        self.assertIn("setSelectionRange", panels[0].proto.js_content)
 
     def test_professor_fields_and_problems_remain_independent(self):
         app = AppTest.from_string('''
 import streamlit as st
 from components.problem_editor import grading_fields, problem_editor
+from components.logic_symbol_editor import logic_symbol_workspace
 
 with st.form("problem_one"):
-    first = problem_editor("Problem 1", "problem_one_content", "First")
-    grading_fields(first, key_prefix="problem_one")
-    st.form_submit_button("Save first")
+    with logic_symbol_workspace("problem_one"):
+        first = problem_editor("Problem 1", "problem_one_content", "First")
+        grading_fields(first, key_prefix="problem_one")
+        st.form_submit_button("Save first")
 
 with st.form("problem_two"):
-    second = problem_editor("Problem 2", "problem_two_content", "Second")
-    grading_fields(second, key_prefix="problem_two")
-    st.form_submit_button("Save second")
+    with logic_symbol_workspace("problem_two"):
+        second = problem_editor("Problem 2", "problem_two_content", "Second")
+        grading_fields(second, key_prefix="problem_two")
+        st.form_submit_button("Save second")
 ''')
 
         app.run()
@@ -80,7 +95,9 @@ with st.form("problem_two"):
         ).click().run()
 
         app.text_area(key="problem_two_reference_answer").set_value("Reference two")
-        app.button(key="problem_two_reference_answer__logic_symbol_6").click().run()
+        next(
+            button for button in app.button if button.label == "Save second"
+        ).click().run()
 
         self.assertFalse(app.exception)
         self.assertEqual(
@@ -89,10 +106,11 @@ with st.form("problem_two"):
         )
         self.assertEqual(
             app.text_area(key="problem_two_reference_answer").value,
-            "Reference two∃",
+            "Reference two",
         )
         self.assertEqual(app.text_area(key="problem_one_content").value, "First")
         self.assertEqual(app.text_area(key="problem_two_content").value, "Second")
+        self.assertEqual(len(app.get("bidi_component")), 2)
 
     def test_student_answer_uses_logic_symbol_editor(self):
         user_id, assignment_id, class_id = map(str, (ObjectId(), ObjectId(), ObjectId()))
@@ -127,13 +145,17 @@ show_homework_assignment()
         ), patch("homework.views.record_visit"):
             app.run()
             self.assertFalse(app.exception)
-            app.text_area(key=answer_key).set_value("P")
-            app.button(key=f"{answer_key}__logic_symbol_2").click().run()
+            panels = [
+                component for component in app.get("bidi_component")
+                if component.proto.component_name == "swe_logic_symbol_panel"
+            ]
 
         self.assertFalse(app.exception)
-        self.assertEqual(app.text_area(key=answer_key).value, "P→")
+        self.assertEqual(len(panels), 1)
+        panel_data = json.loads(panels[0].proto.json)
+        self.assertEqual(panel_data["targets"][0]["key"], answer_key)
 
-    def test_new_problem_symbol_does_not_clear_form(self):
+    def test_new_problem_registers_all_fields_with_one_panel(self):
         professor_id, assignment_id = str(ObjectId()), str(ObjectId())
         content_key = f"new_content_{assignment_id}"
         assignment = {
@@ -158,10 +180,42 @@ show_assignment_editor("{assignment_id}", "{professor_id}")
             open_problems(app, assignment_id)
             app.selectbox(key=f"selected_problem_{assignment_id}").set_value("new").run()
             app.text_area(key=content_key).set_value("New problem")
-            app.button(key=f"{content_key}__logic_symbol_2").click().run()
+            panels = app.get("bidi_component")
 
         self.assertFalse(app.exception)
-        self.assertEqual(app.text_area(key=content_key).value, "New problem→")
+        self.assertEqual(app.text_area(key=content_key).value, "New problem")
+        self.assertEqual(len(panels), 1)
+        panel_data = json.loads(panels[0].proto.json)
+        self.assertEqual(
+            [target["key"] for target in panel_data["targets"]],
+            [
+                content_key,
+                f"new_problem_{assignment_id}_reference_answer",
+                f"new_problem_{assignment_id}_grading_guidance",
+            ],
+        )
+
+    def test_proof_table_keeps_its_symbol_insertion_control(self):
+        app = AppTest.from_string('''
+import streamlit as st
+from components.logic_symbol_editor import logic_symbol_editor, logic_symbol_workspace
+
+with st.form("proof"):
+    with logic_symbol_workspace("proof"):
+        logic_symbol_editor("Answer", "proof_answer", "P")
+        st.form_submit_button("Save")
+''').run()
+
+        app.button(key="proof_answer__proof_table").click().run()
+        self.assertFalse(app.exception)
+        app.selectbox(key="proof_answer__table_symbol").select("→")
+        app.button(key="proof_answer__insert_table_symbol").click().run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(
+            app.session_state["proof_answer__proof_base"].loc[0, "Formula"],
+            "→",
+        )
 
     def test_four_column_proof_table_has_correct_headers(self):
         frame = proof_table_frame(

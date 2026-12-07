@@ -6,7 +6,7 @@ from datetime import timezone
 import streamlit as st
 from pymongo.errors import PyMongoError
 
-from components.logic_symbol_editor import logic_symbol_editor
+from components.logic_symbol_editor import logic_symbol_editor, logic_symbol_workspace
 from components.read_aloud import read_aloud_button
 from db.DataBase import db
 from components.compact_list import compact_list, close_compact_list
@@ -233,19 +233,20 @@ def show_homework_assignment():
         answer_area = st.expander("Submit another attempt", icon=":material/edit_note:") if history else st.container()
         # Include the user ID so answers cannot carry over to another login.
         with answer_area, st.form(f"homework_answers_{user['id']}_{assignment_id}"):
-            st.caption("Answer every question, then submit. Rocky grades in the background, so you can leave this page.")
-            for number, problem in enumerate(problems, 1):
-                with st.container(horizontal=True, vertical_alignment="center"):
-                    st.subheader(f"Question {number}", width="content")
-                    read_aloud_button(problem["content"], f"Question {number}",
-                                      key=f"read_question_{assignment_id}_{problem['problem_id']}")
-                st.write(problem["content"])
-                st.caption(f"{problem['points']:g} points" + (f" · {problem['topic']}" if problem["topic"] else ""))
-                answers[problem["problem_id"]] = logic_symbol_editor(
-                    f"Answer to question {number}",
-                    key=f"homework_answer_{user['id']}_{assignment_id}_{problem['problem_id']}_{attempt_version}",
-                )
-            submitted = st.form_submit_button("Submit homework", type="primary", icon=":material/send:")
+            with logic_symbol_workspace(f"homework_{user['id']}_{assignment_id}_{attempt_version}"):
+                st.caption("Answer every question, then submit. Rocky grades in the background, so you can leave this page.")
+                for number, problem in enumerate(problems, 1):
+                    with st.container(horizontal=True, vertical_alignment="center"):
+                        st.subheader(f"Question {number}", width="content")
+                        read_aloud_button(problem["content"], f"Question {number}",
+                                          key=f"read_question_{assignment_id}_{problem['problem_id']}")
+                    st.write(problem["content"])
+                    st.caption(f"{problem['points']:g} points" + (f" · {problem['topic']}" if problem["topic"] else ""))
+                    answers[problem["problem_id"]] = logic_symbol_editor(
+                        f"Answer to question {number}",
+                        key=f"homework_answer_{user['id']}_{assignment_id}_{problem['problem_id']}_{attempt_version}",
+                    )
+                submitted = st.form_submit_button("Submit homework", type="primary", icon=":material/send:")
         if submitted:
             submission_id = submit_homework(assignment_id, user["id"], answers)
             st.session_state[attempt_version_key] = attempt_version + 1

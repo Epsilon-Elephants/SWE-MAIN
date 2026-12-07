@@ -13,6 +13,7 @@ from pymongo.errors import PyMongoError
 
 from components.notifications import notify, show_notices
 from components.problem_editor import grading_fields, problem_editor
+from components.logic_symbol_editor import logic_symbol_workspace
 from homework.schema import authored_problem
 
 logger = logging.getLogger(__name__)
@@ -67,17 +68,18 @@ def _apply(key, action, message):
 def _edit_existing(problems, problem, number, *, key, save, remove, min_problems):
     problem_id = problem["problem_id"]
     with st.form(f"problem_{key}_{problem_id}"):
-        content = problem_editor(
-            f"Question {number}",
-            key=f"content_{key}_{problem_id}",
-            initial_content=problem.get("content", ""),
-        )
-        fields = grading_fields(content, problem, key_prefix=f"problem_{key}_{problem_id}")
-        with st.container(horizontal=True):
-            save_problem = st.form_submit_button("Save problem", type="primary", icon=":material/save:")
-            remove_problem = st.form_submit_button(
-                "Remove problem", icon=":material/delete:", disabled=len(problems) <= min_problems,
+        with logic_symbol_workspace(f"problem_{key}_{problem_id}"):
+            content = problem_editor(
+                f"Question {number}",
+                key=f"content_{key}_{problem_id}",
+                initial_content=problem.get("content", ""),
             )
+            fields = grading_fields(content, problem, key_prefix=f"problem_{key}_{problem_id}")
+            with st.container(horizontal=True):
+                save_problem = st.form_submit_button("Save problem", type="primary", icon=":material/save:")
+                remove_problem = st.form_submit_button(
+                    "Remove problem", icon=":material/delete:", disabled=len(problems) <= min_problems,
+                )
     if save_problem:
         _apply(key, lambda: save(problem_id, authored_problem(fields, problem_id=problem_id)),
                f"Question {number} saved.")
@@ -113,9 +115,10 @@ def _add_new(problems, *, key, add):
             # Keep the version number advanced to avoid reusing an old data editor key.
             st.session_state[version_key] = next_version            
     with st.form(f"new_problem_{key}"):
-        content = problem_editor(f"Question {len(problems) + 1}", key=content_key)
-        fields = grading_fields(content, key_prefix=prefix)
-        add_submitted = st.form_submit_button("Add problem", type="primary", icon=":material/add:")
+        with logic_symbol_workspace(f"new_problem_{key}"):
+            content = problem_editor(f"Question {len(problems) + 1}", key=content_key)
+            fields = grading_fields(content, key_prefix=prefix)
+            add_submitted = st.form_submit_button("Add problem", type="primary", icon=":material/add:")
     if add_submitted:
         def create():
             add(authored_problem(fields))

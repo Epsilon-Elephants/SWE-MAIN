@@ -1,5 +1,6 @@
 """The shared "Edit problems" dialog used when creating and editing assignments."""
 
+import json
 from unittest.mock import patch
 
 import pytest
@@ -52,13 +53,18 @@ def test_create_dialog_builds_edits_and_removes_several_questions():
         assert "**Question 1**" in markdown and "**Question 2**" in markdown
 
 
-def test_logic_symbol_keeps_create_dialog_open():
+def test_create_dialog_uses_one_logic_panel_for_all_problem_fields():
     with patch.object(db, "find", return_value=[{"_id": ObjectId(), "name": "Logic"}]):
         app = open_problems(create_page().run(), CREATE)
-        app.text_area(key=f"new_content_{CREATE}").set_value("P")
-        app.button(key=f"new_content_{CREATE}__logic_symbol_2").click().run()
     assert not app.exception
-    assert app.text_area(key=f"new_content_{CREATE}").value == "P→"
+    panels = app.get("bidi_component")
+    assert len(panels) == 1
+    targets = json.loads(panels[0].proto.json)["targets"]
+    assert [target["key"] for target in targets] == [
+        f"new_content_{CREATE}",
+        f"new_problem_{CREATE}_reference_answer",
+        f"new_problem_{CREATE}_grading_guidance",
+    ]
 
 
 def test_editor_dialog_adds_another_question_to_saved_assignment():

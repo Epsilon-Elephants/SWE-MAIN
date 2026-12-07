@@ -183,14 +183,9 @@ def test_student_flow_from_dashboard_to_submission(homework):
         next(b for b in app.button if b.label == "Submit homework").click().run()
         assert app.error[0].value == "Answer every question before submitting."
         save.assert_not_called()
-        first_answer_key = (
-            f"homework_answer_{user_id}_{homework['_id']}_"
-            f"{homework['problems'][0]['problem_id']}_0"
-        )
-        app.text_area[0].set_value("Both must be true.")
-        app.button(key=f"{first_answer_key}__logic_symbol_1").click().run()
-        assert not app.exception
-        assert app.text_area(key=first_answer_key).value == "Both must be true.&"
+        # AppTest cannot execute the browser-side Components v2 palette, so set
+        # the same value that the palette would insert before submitting.
+        app.text_area[0].set_value("Both must be true.&")
         app.text_area[1].set_value("At least one must be true.")
         next(b for b in app.button if b.label == "Submit homework").click().run()
         assert not app.exception
