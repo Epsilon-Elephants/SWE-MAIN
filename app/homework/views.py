@@ -110,13 +110,19 @@ def show_homework_list():
             submission = latest.get(assignment["_id"])
             kept, kept_label, _ = kept_summary(attempts_by_assignment.get(assignment["_id"], []))
             status = kept_label if kept else grading_label(submission) if submission else "Not submitted"
+            icon, color = (":material/check_circle:" if submission else None), None
+            if not submission:
+                due = due_status(assignment.get("due_date"), tz=tz)
+                if due.kind != "none":
+                    status, icon, color = due.badge, due.icon, due.color
             def open_assignment():
                 close_compact_list()
                 st.session_state.homework_assignment_id = str(assignment["_id"])
                 st.session_state.homework_return_page = "app_pages/homework.py"
                 st.switch_page("app_pages/homework_assignment.py")
             assignment_row(assignment["title"], classes.get(assignment["class_id"], "Course") + f" · Due {format_date(assignment.get('due_date'), tz)}",
-                           status, key=f"homework_open_{assignment['_id']}", open_assignment=open_assignment)
+                           status, key=f"homework_open_{assignment['_id']}", open_assignment=open_assignment,
+                           icon=icon, color=color)
         compact_list(ordered, render_assignment, title="More homework", key="homework_list", columns=2)
     except ERRORS as error:
         if isinstance(error, ValueError):

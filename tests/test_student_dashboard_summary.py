@@ -91,7 +91,7 @@ def test_dashboard_shows_summary_submitted_scores_and_course_counts():
     })
     assert not app.exception
     assert {m.label: m.value for m in app.metric} == {
-        "To do": "2", "Due in 7 days": "1", "Submitted": "2", "Average score": "90%",
+        "To do": "2", "Overdue": "0", "Due in 7 days": "1", "Submitted": "2", "Average score": "90%",
     }
     captions = [caption.value for caption in app.caption]
     assert "2 assignments · 2 to do" in captions
@@ -110,7 +110,7 @@ def test_empty_dashboard_summary():
     app = dashboard({"classes": [], "assignments": [], "attempts": 0, "awaiting_grading": 0})
     assert not app.exception
     assert {m.label: m.value for m in app.metric} == {
-        "To do": "0", "Due in 7 days": "0", "Submitted": "0", "Average score": "—",
+        "To do": "0", "Overdue": "0", "Due in 7 days": "0", "Submitted": "0", "Average score": "—",
     }
     assert not any((b.key or "").startswith("overview_submitted_") for b in app.button)
 
