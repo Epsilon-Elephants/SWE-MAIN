@@ -15,7 +15,7 @@ from db.student_dashboard import load_student_overview
 from components.compact_list import compact_list, close_compact_list
 from components.course_cards import course_cards, assignment_row
 from pages.dashboards.dashboard import Dashboard
-from pages.dashboards.student.due_dates import _as_utc, due_sort_key, due_status, resolve_timezone
+from pages.dashboards.student.due_dates import _as_utc, count_overdue, due_sort_key, due_status, resolve_timezone
 from pages.dashboards.student.recently_visited import get_recent
 from rocky.rocky import rocky
 from components.analytics import student_insights
@@ -33,7 +33,8 @@ OPENERS = {"homework": open_homework}
 def _render_coursework(row):
     status = due_status(row.get("due_date"), tz=resolve_timezone(getattr(st.context, "timezone", None)))
     assignment_row(row["title"], row["class_name"] + (f" · Due {status.when}" if status.when else ""), status.badge,
-                   key=f"overview_homework_{row['_id']}", open_assignment=lambda: open_homework(row["_id"]))
+                   key=f"overview_homework_{row['_id']}", open_assignment=lambda: open_homework(row["_id"]),
+                   icon=status.icon, color=status.color)
 
 
 def _render_submitted(row):
@@ -51,13 +52,18 @@ def _render_summary(assignments, now=None):
         for row in pending
     )
     scores = [row["score_percentage"] for row in assignments if row.get("score_percentage") is not None]
-    columns = st.columns(4)
-    columns[0].metric("To do", len(pending), border=True)
-    columns[1].metric("Due in 7 days", due_soon, border=True)
-    columns[2].metric("Submitted", len(assignments) - len(pending), border=True)
-    columns[3].metric("Average score", f"{sum(scores) / len(scores):.0f}%" if scores else "—",
+    overdue = count_overdue(assignments, now)
+    columns = st.columns([1, 1, 1.15, 1, 1.3])
+    columns[0].metric("To do", len(pending), border=True, height="stretch")
+    # The red note only appears when something is overdue.
+    columns[1].metric("Overdue", overdue, delta="Late" if overdue else None,
+                      delta_color="inverse", delta_arrow="off", border=True, height="stretch",
+                      help="Unsubmitted assignments past their due date. Late work is still accepted.")
+    columns[2].metric("Due in 7 days", due_soon, border=True, height="stretch")
+    columns[3].metric("Submitted", len(assignments) - len(pending), border=True, height="stretch")
+    columns[4].metric("Average score", f"{sum(scores) / len(scores):.0f}%" if scores else "—",
                       help="Average of the score that counts on each assignment: your professor's grade, otherwise your highest Rocky score.",
-                      border=True)
+                      border=True, height="stretch")
 
 
 def _course_detail(class_id, assignments):

@@ -48,14 +48,15 @@ def course_cards(courses, *, key="courses"):
     compact_list(courses, render, title="More courses", key=key, columns=3)
 
 
-def assignment_row(title, metadata, status, *, key, open_assignment, insights=None, show_insights=False):
+def assignment_row(title, metadata, status, *, key, open_assignment, insights=None, show_insights=False,
+                   icon=None, color=None):
     """One compact row: title and status badge on a single line, details underneath."""
     with st.container(border=True, gap="xxsmall"):
         with st.container(horizontal=True, vertical_alignment="center",
                           horizontal_alignment="distribute", gap="small"):
             if st.button(title, key=key, type="tertiary"):
                 open_assignment()
-            st.badge(status, color=status_color(status))
+            st.badge(status, icon=icon, color=color or status_color(status))
         st.caption(metadata)
         if show_insights:
             professor_insights(insights, compact=True)
