@@ -66,3 +66,11 @@ def due_status(due, now=None, tz=timezone.utc):
     if delta <= SOON:
         return DueStatus("soon", f"Due in {_span(delta)}", "orange", ":material/schedule:", when)
     return DueStatus("upcoming", f"Due in {_span(delta)}", "blue", ":material/event:", when)
+
+
+def count_overdue(assignments, now=None):
+    """Number of unsubmitted assignments whose due date has passed."""
+    return sum(
+        not row["submitted"] and due_status(row.get("due_date"), now=now).kind == "overdue"
+        for row in assignments
+    )
