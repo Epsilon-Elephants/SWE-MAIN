@@ -38,7 +38,7 @@ def show_problem_result(submission, problem_id):
         st.write(result.get("study_recommendation") or practice_suggestion(problem, result["points_awarded"]))
 
 
-def grading_action(submission, actor_id):
+def grading_action(submission, actor_id, key_prefix="grade_submission"):
     """Explicit retries queue saved work; the page never calls Rocky."""
     status = submission.get("grading_status", "ungraded")
     if status == "graded":
@@ -52,7 +52,7 @@ def grading_action(submission, actor_id):
         st.info("Your work is saved. The professor must supply reference answers before it can be graded.")
     elif status == "failed":
         st.warning("Your work is saved. Rocky could not finish grading; you can retry this attempt.")
-    if st.button("Retry grading", key=f"grade_submission_{submission['_id']}"):
+    if st.button("Retry grading", key=f"{key_prefix}_{submission['_id']}"):
         queue_grading(submission["_id"], actor_id)
         track_grading(submission["_id"])
         queue_notice("Your saved answers were queued for Rocky grading.", icon=":material/send:", tag="grading")
