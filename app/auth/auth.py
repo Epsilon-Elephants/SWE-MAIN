@@ -135,3 +135,22 @@ def authenticate_user(email: str, password: str) -> tuple [dict | None, str]:
 def log_out_user():
     st.session_state.clear()
     st.rerun()
+
+
+def reset_password(email: str, new_password: str) -> tuple[bool, str]:
+    """Set a new password for an existing account.
+
+    This does not check who is asking. Verify the caller's identity (for example
+    with an emailed one-time code) before exposing it on any page.
+    """
+    normalized = (email or "").strip().lower()
+    if "@" not in normalized:
+        return False, "Enter a valid email address."
+    if len(new_password) < 8:
+        return False, "Password must be at least 8 characters."
+    if not _initialize_users_collection():
+        return False, "The database is not configured."
+    if not database.read_one("users", {"email": normalized}):
+        return False, f"Email {email} does not exist."
+    database.update_one("users", {"email": normalized}, {"password_hash": _hash_password(new_password)})
+    return True, f"Password updated for {email}"
