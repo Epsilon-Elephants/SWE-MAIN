@@ -21,6 +21,7 @@ Fill in the local `.env` using these names:
 | --- | --- |
 | `DB_URI` | MongoDB connection URI for the intended local/development database. |
 | `DB_NAME` | Database name within that MongoDB deployment. |
+| `ROCKY_URL` | Optional address of the AI server (`10.0.0.5:8000` or a full URL). Defaults to `https://rocky.cs.kent.edu`. |
 | `ROCKY_KEY` | Bearer token for the student Rocky assistant. Not needed to save ungraded homework. |
 
 The database helper loads `.env` on first database access. The student Rocky
