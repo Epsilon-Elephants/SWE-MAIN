@@ -34,9 +34,3 @@ def block_live_http(monkeypatch):
 @pytest.fixture(autouse=True)
 def disable_automatic_grading_worker(monkeypatch):
     monkeypatch.setenv("HOMEWORK_GRADING_WORKER", "external")
-
-
-@pytest.fixture(autouse=True)
-def use_rocky_server_by_default(monkeypatch):
-    """A local TEMP_OPENAI_KEY must not redirect Rocky tests to OpenAI."""
-    monkeypatch.delenv("TEMP_OPENAI_KEY", raising=False)
