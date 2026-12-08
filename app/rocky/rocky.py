@@ -12,6 +12,11 @@ except ImportError:
 
 DEFAULT_URL = "https://rocky.cs.kent.edu"
 
+# Temporary: while TEMP_OPENAI_KEY is set, Rocky's requests go to OpenAI instead
+# of the CS department server. Remove the key to switch back.
+OPENAI_URL = "https://api.openai.com"
+OPENAI_DEFAULT_MODEL = "gpt-4.1-mini"
+
 
 def _setting(name: str) -> str | None:
     """Read a setting from the environment, falling back to Streamlit secrets."""
@@ -24,13 +29,13 @@ def _setting(name: str) -> str | None:
     return value
 
 
-def _api_root(address: str | None) -> str:
+def _api_root(address: str | None, default: str = DEFAULT_URL) -> str:
     """Turn ROCKY_URL into an API root ending in /v1.
 
     Accepts a bare address such as 10.0.0.5:8000 (assumed http), or a URL with or
     without /v1, /v1/models or /v1/responses on the end.
     """
-    address = (address or "").strip() or DEFAULT_URL
+    address = (address or "").strip() or default
     if "://" not in address:
         address = f"http://{address}"
     address = address.rstrip("/")
@@ -41,23 +46,32 @@ def _api_root(address: str | None) -> str:
 
 class rocky():
     def __init__(self):
-        self.key = _setting("ROCKY_KEY")
+        openai_key = (_setting("TEMP_OPENAI_KEY") or "").strip()
+        self.key = openai_key or _setting("ROCKY_KEY")
 
         # Set ROCKY_URL to point every AI request at a different server.
-        root = _api_root(_setting("ROCKY_URL"))
+        root = _api_root(
+            _setting("ROCKY_URL"), OPENAI_URL if openai_key else DEFAULT_URL,
+        )
         self.url = f"{root}/responses"
         
-        # HEADER for auth given by CS DEPT
+        # HEADER for auth given by CS DEPT (or OpenAI while TEMP_OPENAI_KEY is set)
         self.heads = {"Authorization": f"Bearer {self.key}"}
 
-        # Finds the currently running model from the rocky endpoint
-        models_response = requests.get(
-            f"{root}/models",
-            headers = self.heads,
-            timeout=30
-        )
-        models_response.raise_for_status()
-        self.model = models_response.json()["data"][0]["id"]
+        # Set ROCKY_MODEL to name the model, e.g. on a server that offers several.
+        # Otherwise use the one model rocky is currently running. OpenAI lists
+        # many models, so it gets a fixed default instead of the first listed.
+        self.model = (_setting("ROCKY_MODEL") or "").strip()
+        if not self.model and openai_key:
+            self.model = OPENAI_DEFAULT_MODEL
+        if not self.model:
+            models_response = requests.get(
+                f"{root}/models",
+                headers = self.heads,
+                timeout=30
+            )
+            models_response.raise_for_status()
+            self.model = models_response.json()["data"][0]["id"]
         self.payload = None
 
     # Prepares to send a payload to rocky
@@ -90,7 +104,23 @@ class rocky():
             self.url, headers=self.heads, json=payload, timeout=390, stream=False,
         ) as response:
             response.raise_for_status()
-            return response.json()["output_text"]
+            return self._output_text(response.json())
+
+    @staticmethod
+    def _output_text(body: dict) -> str:
+        """Return the reply text, reading the output items when output_text is absent.
+
+        Rocky adds an output_text shortcut; OpenAI's raw API only sends output items.
+        """
+        if "output_text" in body:
+            return body["output_text"]
+        return "".join(
+            part.get("text", "")
+            for item in body.get("output", [])
+            if item.get("type") == "message"
+            for part in item.get("content", [])
+            if part.get("type") == "output_text"
+        )
 
     def _stream_response(self, payload: dict) -> Iterator[str]:
         with requests.post(
