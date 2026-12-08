@@ -142,8 +142,8 @@ and belongs in server-side grading code, not a student download or chat widget.
 
 [`app/rocky/rocky.py`](../app/rocky/rocky.py) implements the `rocky` client:
 
-1. Construction reads `ROCKY_KEY` from the environment, falling back to Streamlit secrets.
-2. An authenticated GET to `/v1/models` on `ROCKY_URL` (default `https://rocky.cs.kent.edu`) selects the first returned model ID (30-second timeout).
+1. Construction reads `TEMP_OPENAI_KEY`, or else `ROCKY_KEY`, from the environment, falling back to Streamlit secrets. While `TEMP_OPENAI_KEY` is set, the default server is `https://api.openai.com` and the default model is `gpt-4.1-mini`.
+2. The model is `ROCKY_MODEL` if set; otherwise an authenticated GET to `/v1/models` on `ROCKY_URL` (default `https://rocky.cs.kent.edu`) selects the first returned model ID (30-second timeout).
 3. `make_payload(inpt, max_tokens=300, store=False, stream=False)` prepares a request.
 4. `send_payload()` consumes that prepared request and POSTs it to `/v1/responses` on the same server (390-second timeout).
 

@@ -22,6 +22,8 @@ Fill in the local `.env` using these names:
 | `DB_URI` | MongoDB connection URI for the intended local/development database. |
 | `DB_NAME` | Database name within that MongoDB deployment. |
 | `ROCKY_URL` | Optional address of the AI server (`10.0.0.5:8000` or a full URL). Defaults to `https://rocky.cs.kent.edu`. |
+| `ROCKY_MODEL` | Optional model name to request. Blank uses the first model `ROCKY_URL` lists at `/v1/models`. Set it for servers with many models; with `TEMP_OPENAI_KEY` set it defaults to `gpt-4.1-mini`. |
+| `TEMP_OPENAI_KEY` | Temporary. When set, Rocky uses this OpenAI key and `https://api.openai.com` instead of `ROCKY_KEY` and the CS department server. Remove it to switch back. |
 | `ROCKY_KEY` | Bearer token for the student Rocky assistant. Not needed to save ungraded homework. |
 
 The database helper loads `.env` on first database access. The student Rocky
