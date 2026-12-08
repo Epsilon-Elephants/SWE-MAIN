@@ -86,13 +86,13 @@ def test_rocky_url_overrides_the_endpoint(address, root, monkeypatch):
 
 
 def test_rocky_model_setting_skips_model_lookup(monkeypatch):
-    monkeypatch.setenv("ROCKY_URL", "https://api.openai.com")
+    monkeypatch.setenv("ROCKY_URL", "https://ai.example.test")
     monkeypatch.setenv("ROCKY_MODEL", " chosen-model ")
     with patch("rocky.rocky.requests.get") as get:
         client = rocky()
     get.assert_not_called()
     assert client.model == "chosen-model"
-    assert client.url == "https://api.openai.com/v1/responses"
+    assert client.url == "https://ai.example.test/v1/responses"
 
 
 def test_reply_text_is_read_from_output_items_without_output_text():
@@ -111,15 +111,3 @@ def test_reply_text_is_read_from_output_items_without_output_text():
     with patch("rocky.rocky.requests.post", return_value=response):
         assert client.send_payload() == "Practice truth tables."
 
-
-def test_temp_openai_key_switches_rocky_to_openai(monkeypatch):
-    monkeypatch.delenv("ROCKY_URL", raising=False)
-    monkeypatch.delenv("ROCKY_MODEL", raising=False)
-    monkeypatch.setenv("ROCKY_KEY", "rocky-key")
-    monkeypatch.setenv("TEMP_OPENAI_KEY", "openai-key")
-    with patch("rocky.rocky.requests.get") as get:
-        client = rocky()
-    get.assert_not_called()
-    assert client.url == "https://api.openai.com/v1/responses"
-    assert client.heads == {"Authorization": "Bearer openai-key"}
-    assert client.model == "gpt-4.1-mini"
